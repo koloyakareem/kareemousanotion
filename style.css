@@ -74,19 +74,6 @@ a:hover { color: var(--accent-hover); text-decoration: underline; }
   color: var(--text);
   font-size: 1.05rem;
 }
-.brand::before {
-  content: "KM";
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(145deg, #c0485a, #7a2635);
-  color: #fff;
-  font: 500 11px/1 var(--mono);
-  letter-spacing: 0.04em;
-  box-shadow: 0 0 0 1px rgba(240, 162, 172, 0.3), 0 8px 20px rgba(140, 47, 59, 0.35);
-}
 .brand:hover { text-decoration: none; color: var(--accent); }
 
 .site-nav a { color: var(--text-dim); font-size: 0.9rem; }
