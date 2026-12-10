@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Application Recon · Security Notes</title>
+<meta name="description" content="Service enumeration, subdomain discovery and web application reconnaissance.">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../index.html">Security&nbsp;Notes</a>
+  <nav class="site-nav">
+    <a href="../index.html#notes">All notes</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="breadcrumb"><a href="../index.html">Home</a> <span class="sep">/</span> <a href="index.html">Reconnaissance</a> <span class="sep">/</span> <span>Web Application Recon</span></nav>
+  <article>
+    <h1 class="page-title"><span class="page-icon">🌐</span>Web Application Recon</h1>
+    <p class="page-intro">Before testing a web application you want two lists: every subdomain that exists, and which of those hosts are actually serving a website. This page shows the tools that build those lists, plus a bash script that automates the whole collection process.</p><p class="safety-note">🔒 Use these techniques only on systems you own or have explicit written permission to test.</p>
+    <section class="glossary"><h2 class="glossary-title">Key terms</h2><dl class="glossary-list"><div class="term"><dt>Subdomain enumeration</dt><dd>Discovering hostnames (e.g. mail.example.com) that belong to a target domain.</dd></div><div class="term"><dt>assetfinder / amass</dt><dd>Tools that collect subdomains from public sources and DNS.</dd></div><div class="term"><dt>httprobe</dt><dd>Reads a list of hostnames and reports which ones answer HTTP or HTTPS.</dd></div><div class="term"><dt>gowitness</dt><dd>Takes screenshots of web hosts so you can triage many sites quickly.</dd></div><div class="term"><dt>subjack</dt><dd>Checks whether a subdomain can be taken over because it points at an abandoned third-party service.</dd></div><div class="term"><dt>waybackurls</dt><dd>Fetches historical URLs for a domain from the Internet Archive (Wayback Machine).</dd></div><div class="term"><dt>nmap -iL</dt><dd>Tells nmap to read its list of targets from a file instead of the command line.</dd></div></dl></section>
+    <nav class="toc"><p class="toc-title">On this page</p><ul><li class="toc-lvl-4"><a href="#subdomain-enumeration">Subdomain enumeration</a></li><li class="toc-lvl-4"><a href="#check-which-hosts-are-alive">Check which hosts are alive</a></li><li class="toc-lvl-3"><a href="#screenshots-with-gowitness">Screenshots with gowitness</a></li><li class="toc-lvl-4"><a href="#bash-script-collect-merge-and-probe">Bash script (collect, merge, and probe)</a></li></ul></nav>
+    <div class="page-body">
+<h4 id="subdomain-enumeration">Subdomain enumeration</h4><div class="explain">Run each tool against the domain and combine the output. Piping into <code>sort -u</code> removes duplicate hostnames so the list stays clean.</div><ul><li><strong>assetfinder</strong><ul><li><code>assetfinder &lt;domain&gt; | sort -u</code></li></ul></li><li><strong>amass</strong><ul><li><code>amass enum -d &lt;domain&gt; | sort -u</code></li></ul><div><ul><li><em>If amass is taking too long, keep it commented out. To run it, remove the leading </em><em><code>#</code></em><em> in the script below.</em></li></ul></div></li></ul><h4 id="check-which-hosts-are-alive">Check which hosts are alive</h4><div class="explain"><code>httprobe</code> reads the subdomain list from standard input. <code>-c 50</code> runs 50 checks at once and <code>-t 3000</code> sets a 3-second timeout per host, keeping the scan fast.</div><ul><li><strong>httprobe</strong><ul><li><code>cat subdomains.txt | httprobe -c 50 -t 3000 | sort -u</code></li></ul></li></ul><h3 id="screenshots-with-gowitness"><strong>Screenshots with gowitness </strong></h3><div class="explain"><code>gowitness</code> visits each URL and saves a screenshot. <code>--write-db</code> stores results in a database and <code>--screenshot-path</code> chooses where the images are written.</div><p> → gowitness scan single --url <a href="https://tesla.com/" rel="noopener noreferrer" target="_blank">https://tesla.com</a> --write-db --screenshot-path ./screenshots</p><h4 id="bash-script-collect-merge-and-probe">Bash script (collect, merge, and probe)</h4><div class="explain">The script takes a domain as its first argument, creates a folder structure, harvests subdomains, removes duplicates, probes live hosts, scans for open ports, checks for subdomain takeover, and scrapes archived URLs. The commented-out <code>amass</code> block can be re-enabled if you want a second subdomain source.</div><pre><code>#!/bin/bash	
+url=$1
+if [ ! -d "$url" ];then
+	mkdir $url
+fi
+if [ ! -d "$url/recon" ];then
+	mkdir $url/recon
+fi
+#    if [ ! -d '$url/recon/eyewitness' ];then
+#        mkdir $url/recon/eyewitness
+#    fi
+if [ ! -d "$url/recon/scans" ];then
+	mkdir $url/recon/scans
+fi
+if [ ! -d "$url/recon/httprobe" ];then
+	mkdir $url/recon/httprobe
+fi
+if [ ! -d "$url/recon/potential_takeovers" ];then
+	mkdir $url/recon/potential_takeovers
+fi
+if [ ! -d "$url/recon/wayback" ];then
+	mkdir $url/recon/wayback
+fi
+if [ ! -d "$url/recon/wayback/params" ];then
+	mkdir $url/recon/wayback/params
+fi
+if [ ! -d "$url/recon/wayback/extensions" ];then
+	mkdir $url/recon/wayback/extensions
+fi
+if [ ! -f "$url/recon/httprobe/alive.txt" ];then
+	touch $url/recon/httprobe/alive.txt
+fi
+if [ ! -f "$url/recon/final.txt" ];then
+	touch $url/recon/final.txt
+fi
+ 
+echo "[+] Harvesting subdomains with assetfinder..."
+assetfinder $url &gt;&gt; $url/recon/assets.txt
+cat $url/recon/assets.txt | grep $1 &gt;&gt; $url/recon/final.txt
+rm $url/recon/assets.txt
+ 
+#echo "[+] Double checking for subdomains with amass..."
+#amass enum -d $url &gt;&gt; $url/recon/f.txt
+#sort -u $url/recon/f.txt &gt;&gt; $url/recon/final.txt
+#rm $url/recon/f.txt
+ 
+echo "[+] Probing for alive domains..."
+cat $url/recon/final.txt | sort -u | httprobe -s -p https:443 | sed 's/https\?:\/\///' | tr -d ':443' &gt;&gt; $url/recon/httprobe/a.txt
+sort -u $url/recon/httprobe/a.txt &gt; $url/recon/httprobe/alive.txt
+rm $url/recon/httprobe/a.txt
+ 
+ 
+ 
+ ------------------------------------------------------------------------
+ 
+ 
+ 
+ 
+echo "[+] Checking for possible subdomain takeover..."
+ 
+if [ ! -f "$url/recon/potential_takeovers/potential_takeovers.txt" ];then
+	touch $url/recon/potential_takeovers/potential_takeovers.txt
+fi
+ 
+subjack -w $url/recon/final.txt -t 100 -timeout 30 -ssl -c ~/go/src/github.com/haccer/subjack/fingerprints.json -v 3 -o $url/recon/potential_takeovers/potential_takeovers.txt
+ 
+echo "[+] Scanning for open ports..."
+nmap -iL $url/recon/httprobe/alive.txt -T4 -oA $url/recon/scans/scanned.txt
+ 
+echo "[+] Scraping wayback data..."
+cat $url/recon/final.txt | waybackurls &gt;&gt; $url/recon/wayback/wayback_output.txt
+sort -u $url/recon/wayback/wayback_output.txt
+ 
+echo "[+] Pulling and compiling all possible params found in wayback data..."
+cat $url/recon/wayback/wayback_output.txt | grep '?*=' | cut -d '=' -f 1 | sort -u &gt;&gt; $url/recon/wayback/params/wayback_params.txt
+for line in $(cat $url/recon/wayback/params/wayback_params.txt);do echo $line'=';done
+ 
+echo "[+] Pulling and compiling js/php/aspx/jsp/json files from wayback output..."
+for line in $(cat $url/recon/wayback/wayback_output.txt);do
+	ext="${line##*.}"
+	if [[ "$ext" == "js" ]]; then
+		echo $line &gt;&gt; $url/recon/wayback/extensions/js1.txt
+		sort -u $url/recon/wayback/extensions/js1.txt &gt;&gt; $url/recon/wayback/extensions/js.txt
+	fi
+	if [[ "$ext" == "html" ]];then
+		echo $line &gt;&gt; $url/recon/wayback/extensions/jsp1.txt
+		sort -u $url/recon/wayback/extensions/jsp1.txt &gt;&gt; $url/recon/wayback/extensions/jsp.txt
+	fi
+	if [[ "$ext" == "json" ]];then
+		echo $line &gt;&gt; $url/recon/wayback/extensions/json1.txt
+		sort -u $url/recon/wayback/extensions/json1.txt &gt;&gt; $url/recon/wayback/extensions/json.txt
+	fi
+	if [[ "$ext" == "php" ]];then
+		echo $line &gt;&gt; $url/recon/wayback/extensions/php1.txt
+		sort -u $url/recon/wayback/extensions/php1.txt &gt;&gt; $url/recon/wayback/extensions/php.txt
+	fi
+	if [[ "$ext" == "aspx" ]];then
+		echo $line &gt;&gt; $url/recon/wayback/extensions/aspx1.txt
+		sort -u $url/recon/wayback/extensions/aspx1.txt &gt;&gt; $url/recon/wayback/extensions/aspx.txt
+	fi
+done
+ 
+rm $url/recon/wayback/extensions/js1.txt
+rm $url/recon/wayback/extensions/jsp1.txt
+rm $url/recon/wayback/extensions/json1.txt
+rm $url/recon/wayback/extensions/php1.txt
+rm $url/recon/wayback/extensions/aspx1.txt
+#echo "[+] Running eyewitness against all compiled domains..."
+#python3 EyeWitness/EyeWitness.py --web -f $url/recon/httprobe/alive.txt -d $url/recon/eyewitness --resolve</code></pre>
+    </div>
+  </article>
+  <nav class="related"><p class="related-title">Parent section</p><ul><li><a href="index.html">Reconnaissance</a></li></ul></nav>
+</main>
+<footer class="site-footer">
+  <p>Regenerated from Notion · <a href="../index.html">Security Notes</a></p>
+</footer>
+</body>
+</html>

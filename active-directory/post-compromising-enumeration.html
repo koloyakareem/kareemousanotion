@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Post-compromising enumeration · Security Notes</title>
+<meta name="description" content="Active Directory attacks and post-compromise enumeration.">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="../index.html">Security&nbsp;Notes</a>
+  <nav class="site-nav">
+    <a href="../index.html#notes">All notes</a>
+  </nav>
+</header>
+<main class="wrap">
+  <nav class="breadcrumb"><a href="../index.html">Home</a> <span class="sep">/</span> <a href="index.html">Active Directory</a> <span class="sep">/</span> <span>Post-compromising enumeration</span></nav>
+  <article>
+    <h1 class="page-title"><span class="page-icon">🪢</span>Post-compromising enumeration</h1>
+    <p class="page-intro">Once you have a foothold in a domain, enumerate it to map users, groups, computers, and trust relationships. A clear map shows where you can escalate privileges or move laterally.</p><p class="safety-note">🔒 Use these techniques only on systems you own or have explicit written permission to test.</p>
+    <section class="glossary"><h2 class="glossary-title">Key terms</h2><dl class="glossary-list"><div class="term"><dt>LDAP</dt><dd>The protocol used to query Active Directory.</dd></div><div class="term"><dt>ldapdomaindump</dt><dd>Exports AD objects (users, groups, computers) into readable HTML and JSON files.</dd></div><div class="term"><dt>BloodHound</dt><dd>A tool that visualizes AD relationships and finds attack paths to domain admin.</dd></div><div class="term"><dt>Neo4j</dt><dd>The graph database that stores BloodHound's data.</dd></div><div class="term"><dt>Cypher</dt><dd>The query language used inside BloodHound's Neo4j database.</dd></div></dl></section>
+    <nav class="toc"><p class="toc-title">On this page</p><ul><li class="toc-lvl-3"><a href="#1-using-ldapdomaindump-ldap">1) Using ldapdomaindump (LDAP)</a></li><li class="toc-lvl-3"><a href="#2-using-bloodhound">2) Using BloodHound</a></li><li class="toc-lvl-3"><a href="#3-using-plumhound">3) Using PlumHound</a></li></ul></nav>
+    <div class="page-body">
+<h3 id="1-using-ldapdomaindump-ldap">1) Using ldapdomaindump (LDAP)</h3><div class="explain">This connects over LDAPS and dumps the domain into <code>.grep</code>, <code>.html</code>, and <code>.json</code> files that you can browse locally.</div><pre><code>ldapdomaindump ldaps://&lt;dc_ip_address&gt; -u 'DOMAIN\user' -p &lt;password&gt;</code></pre><p>then you should get files dumped in your directory with .grep , .html , .json</p><h3 id="2-using-bloodhound">2) Using BloodHound</h3><div class="explain">Collect AD data, upload the JSON files into BloodHound, and use the prebuilt queries to find paths to high-value accounts. <code>-ns</code> points at the domain controller and <code>-c all</code> collects every category of data.</div><ol><li>Install BloodHound and Neo4j.</li><li>Collect data from the domain controller:<pre><code>bloodhound-python -d &lt;DOMAIN.local&gt; -u &lt;user&gt; -p &lt;password&gt; -ns &lt;dc_ip_address&gt; -c all</code></pre><ul><li><code>-ns</code> → name server (DC IP)</li><li><code>-c</code> → which data to collect</li><li>Output: you should get a folder containing <code>.json</code> files</li></ul></li><li>Start BloodHound:<pre><code>sudo bloodhound-start</code></pre></li><li>Log in to Neo4j, then in the BloodHound UI upload all the generated <code>.json</code> files.</li><li>Explore results via <strong>Explore → Cypher → Saved Queries</strong>.</li></ol><h3 id="3-using-plumhound">3) Using PlumHound</h3><div class="explain">Not yet documented here. PlumHound generates reports from BloodHound data; add the steps when available.</div><p><em>TODO: add steps/commands for PlumHound enumeration.</em></p>
+    </div>
+  </article>
+  <nav class="related"><p class="related-title">Parent section</p><ul><li><a href="index.html">Active Directory</a></li></ul></nav>
+</main>
+<footer class="site-footer">
+  <p>Regenerated from Notion · <a href="../index.html">Security Notes</a></p>
+</footer>
+</body>
+</html>
